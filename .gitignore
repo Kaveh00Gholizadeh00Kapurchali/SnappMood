@@ -1,0 +1,20 @@
+# چک‌پوینت‌های آموزش (در Colab: /content/ckpt)
+ckpt/
+
+# خروجی تست سلامت مسیر — اعدادش در گزارش نمی‌آید
+outputs/quick/*
+!outputs/quick/.gitkeep
+
+# اجرای نوت‌بوک روی ماشین شخصی
+outputs/local/
+
+# پیش‌بینی‌های سطری؛ با همان اجرای نوت‌بوک بازساخته می‌شوند
+outputs/**/pred_*.csv
+
+# محیط و کش
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+
+# فایل‌های قفل آفیس
+~$*.docx

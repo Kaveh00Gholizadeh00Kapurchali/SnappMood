@@ -1,0 +1,5 @@
+flag,value,n,ParsBERT,mBERT,DistilmBERT,XLM-R
+has_negation,False,6790,11.5,11.7,11.9,11.1
+has_negation,True,2235,15.9,16.4,16.9,15.5
+has_contrast,False,6130,10.9,11.0,11.4,10.6
+has_contrast,True,2895,16.1,16.9,16.8,15.5

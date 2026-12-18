@@ -1,0 +1,5 @@
+model,latency_ms_bs1,throughput_comments_per_s_bs64
+ParsBERT,8.59,815.9
+mBERT,8.88,636.8
+DistilmBERT,4.51,1244.8
+XLM-R,9.56,758.1

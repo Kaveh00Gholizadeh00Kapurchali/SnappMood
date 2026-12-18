@@ -1,0 +1,5 @@
+model,vocab_size,tokens_per_comment_mean,tokens_p95,pct_truncated_at_128,tokens_per_word
+ParsBERT,100000,22.78,58.0,0.21,1.23
+mBERT,119547,36.55,93.0,1.62,1.97
+DistilmBERT,119547,36.55,93.0,1.62,1.97
+XLM-R,250002,27.84,71.0,0.49,1.5

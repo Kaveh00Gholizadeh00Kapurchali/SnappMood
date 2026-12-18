@@ -1,0 +1,6 @@
+model,n_seeds,acc_mean,acc_std,f1_mean,f1_std,train_min,params_M,non_emb_params_M,latency_ms_bs1,throughput_comments_per_s_bs64,tokens_per_word
+XLM-R,3,0.878,0.0005,0.8778,0.0005,13.5933,278.0,86.0,9.56,758.1,1.5
+ParsBERT,3,0.8723,0.0023,0.8721,0.0022,9.9,162.8,86.0,8.59,815.9,1.23
+mBERT,3,0.8709,0.0011,0.8707,0.001,11.22,177.9,86.0,8.88,636.8,1.97
+DistilmBERT,3,0.8687,0.0017,0.8685,0.0016,8.1367,135.3,43.5,4.51,1244.8,1.97
+TFIDF-LR,1,0.8608,,0.8605,,,,,,,
