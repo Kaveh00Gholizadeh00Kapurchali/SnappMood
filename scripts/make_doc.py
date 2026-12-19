@@ -1,7 +1,7 @@
 import argparse
 import csv
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import combinations
 from math import isclose
 from pathlib import Path
@@ -16,6 +16,14 @@ from scipy.stats import binomtest
 from sklearn.metrics import f1_score
 
 ROOT = Path(__file__).resolve().parent.parent
+MODEL_CARDS = {
+    "ParsBERT": ("HooshvareLab/bert-fa-base-uncased", "BERT فارسی", 12, 100000),
+    "mBERT": ("google-bert/bert-base-multilingual-cased", "BERT چندزبانه، ۱۰۴ زبان", 12, 119547),
+    "DistilmBERT": ("distilbert/distilbert-base-multilingual-cased", "تقطیرشده از BERT چندزبانه", 6, 119547),
+    "XLM-R base": ("FacebookAI/xlm-roberta-base", "RoBERTa چندزبانه، ۱۰۰ زبان", 12, 250002),
+}
+ERROR_CATEGORIES = ("برچسب مشکوک", "احساس ترکیبی", "نفی", "غلط املایی یا زبان عامیانه",
+                    "زبان یا خط متفاوت", "کنایه", "سایر")
 d=Document()
 st=d.styles['Normal']; st.font.name='Vazirmatn'; st.font.size=Pt(11)
 st.element.rPr.rFonts.set(qn('w:cs'),'Vazirmatn')
@@ -111,8 +119,8 @@ def make_report(folder):
     models = list(config["models"])
     seeds = config["SEEDS"]
     patterns = read_csv(folder, "error_rate_by_pattern.csv")
-    for name in ("errors_all_models_wrong.csv", "errors_disagreement.csv"):
-        read_csv(folder, name)
+    error_counts = [Counter(row["my_category"].strip() for row in read_csv(folder, name))
+                    for name in ("errors_all_models_wrong.csv", "errors_disagreement.csv")]
     tokens = {row["model"]: row for row in read_csv(folder, "token_stats.csv")}
     significance = defaultdict(list)
     for row in paired:
@@ -123,16 +131,16 @@ def make_report(folder):
       "ParsiAI/snappfood-sentiment-analysis با دو کلاس HAPPY و SAD. همهٔ مدل‌ها با تنظیمات یکسان و "
       f"{len(seeds)} seed روی یک مجموعهٔ آزمون مشترک ارزیابی شده‌اند.")
     H("۲. داده و پیش‌پردازش")
-    P("نرمال‌سازی (ی و ک عربی، نیم‌فاصله، اعراب، کشیدگی و ارقام) یک بار و برای همهٔ مدل‌ها یکسان انجام "
+    P("نرمال‌سازی (ی و ک عربی، اعراب، کشیده، تکرار حروف، فاصله‌ها و ارقام) یک بار و برای همهٔ مدل‌ها یکسان انجام "
       "می‌شود؛ سپس متن‌های تکراری، متن‌های با برچسب متناقض و نمونه‌های هم‌پوشانِ بین بخش‌ها حذف می‌شوند "
-      "تا نشتی داده میان آموزش و آزمون باقی نماند.")
+      "تا متن‌های یکسان پس از نرمال‌سازی بین بخش‌ها تکرار نشوند.")
     T([["بخش", "پیش از پاک‌سازی", "پس از پاک‌سازی", "تکراری", "متن با برچسب متناقض", "همپوشانی حذف‌شده"]]
       + [[split, str(data["before"][split]), str(data["after"][split]),
           str(data[f"{split}_dup_inside_dropped"]), str(data[f"{split}_conflicting_texts_dropped"]),
           str(data.get(f"{split}_leak_dropped", "—"))] for split in ("train", "validation", "test")])
     H("۳. مدل‌ها")
-    P("همهٔ مدل‌ها با پروتکل یکسان آموزش دیده‌اند؛ تفاوت اصلی، معماری و توکنایزر آن‌هاست. واژگان و "
-      "تعداد توکن بر واژه از همین دیتاست اندازه‌گیری شده است.")
+    P("چهار مدل عصبی با پروتکل یکسان آموزش دیده‌اند. اندازهٔ واژگان از توکنایزر و تعداد توکن بر واژه "
+      "از متن‌های همین دیتاست گرفته شده است. مشخصات معماری در راهنمای روش با کارت مدل تطبیق داده شده است.")
     T([["مدل", "چک‌پوینت", "پارامتر (M)", "بدون embedding (M)", "واژگان", "توکن بر واژه"]]
       + [[row["model"], config["models"][row["model"]], row["params_M"] or "—",
           row["non_emb_params_M"] or "—", tokens[row["model"]]["vocab_size"],
@@ -151,8 +159,8 @@ def make_report(folder):
     T([["مدل", "تعداد اجرا", "دقت", "Macro-F1"]]
       + [[row["model"], row["n_seeds"], summary_metric(row, "acc"), summary_metric(row, "f1")]
          for row in summary])
-    P(f"خطای معیار دقت روی {data['after']['test']} نمونهٔ آزمون حدود ۰٫۳۵ درصد است؛ بنابراین اختلاف‌های "
-      "کوچک‌تر از حدود ۰٫۷ درصد را نباید برتری خواند.")
+    P("برای تفسیر اختلاف دقت باید از مقایسهٔ زوجی روی پیش‌بینی‌های هم‌ردیف استفاده کرد. "
+      "مک‌نمار اختلاف درستی پیش‌بینی را می‌سنجد و آزمون مستقیم Macro-F1 نیست.")
     d.add_picture(str(folder / "f1_by_model.png"), width=Pt(435))
 
     H("۶. ماتریس درهم‌ریختگی")
@@ -180,13 +188,18 @@ def make_report(folder):
       + [[{"has_negation": "نفی", "has_contrast": "تضاد"}[row["flag"]],
           "بله" if row["value"] == "True" else "خیر", row["n"]] + [row[model] for model in models]
          for row in patterns])
-    P("نمونه‌های «همهٔ مدل‌ها غلط» و «اختلاف نظر» برای دسته‌بندی دستی در فایل‌های "
-      "errors_all_models_wrong.csv و errors_disagreement.csv ذخیره شده‌اند؛ هر کدام ۵۰ نمونه با ستون "
-      "خالی my_category دارند.")
+    if all(sum(counts.values()) == 50 and set(counts) <= set(ERROR_CATEGORIES) for counts in error_counts):
+        T([["دستهٔ اصلی", "هر چهار مدل غلط", "اختلاف مدل‌ها"]]
+          + [[label] + [str(counts[label]) for counts in error_counts]
+             for label in ERROR_CATEGORIES if any(counts[label] for counts in error_counts)]
+          + [["جمع", "۵۰", "۵۰"]])
+        P("برای هر نظر یک دسته در مرور اولیهٔ Codex ثبت شد. «برچسب مشکوک» نیاز به بازبینی دارد و "
+          "برچسب مرجع تغییر نکرده است. این شمارش‌ها فقط دو نمونهٔ ۵۰تایی را توصیف می‌کنند.")
+    else:
+        P("دو فایل errors_*.csv برای مرور کیفی ذخیره شده‌اند. دسته‌بندی کامل و معتبر هر دو گروه هنوز ثبت نشده است.")
 
     H("۱۰. محدودیت‌ها و ملاحظات اعتبار")
     B("دیتاست فقط دو کلاس احساس کلی دارد؛ طعنه، نفی پیچیده و تضاد با یک برچسب ساده تفکیک نمی‌شوند.")
-    B(f"با {data['after']['test']} نمونهٔ آزمون، اختلاف‌های کمتر از حدود یک واحد درصد قابل اتکا نیستند.")
     B("مقادیر p مک‌نمار برای چند مقایسه تصحیح نشده‌اند و فقط به‌عنوان شاهد کمکی گزارش می‌شوند.")
     B("زمان آموزش به سخت‌افزار وابسته است و بین نشست‌های مختلف مقایسه‌پذیر نیست.")
 
@@ -227,21 +240,19 @@ P('مقایسهٔ عادلانهٔ چند مدل BERT-مانند روی دیتا
 H('۲. داده')
 B('پیش از پاک‌سازی: ۵۲٬۱۱۰ نمونهٔ train، ۸٬۳۳۷ نمونهٔ validation و ۹٬۰۳۳ نمونهٔ test؛ کلاس‌ها تقریباً متوازن‌اند.')
 B('پس از پاک‌سازی: ۵۲٬۰۸۳ / ۸٬۳۳۰ / ۹٬۰۲۵ روی ۹٬۰۲۵ نمونهٔ آزمون مشترک؛ جزئیات تکراری‌ها، برچسب‌های متناقض و نشتی در `data_report.json` و بخش ۲ گزارش نتایج آمده است.')
-B('پاک‌سازی (نرمال‌سازی ی/ک عربی، نیم‌فاصله، ارقام) یک‌بار و برای همهٔ مدل‌ها یکسان انجام می‌شود تا مقایسه منصفانه بماند.')
+B('پاک‌سازی (نرمال‌سازی ی و ک عربی، اعراب، کشیده، تکرار حروف، فاصله‌ها و ارقام) یک بار و برای همهٔ مدل‌ها یکسان انجام می‌شود.')
 H('۳. مدل‌ها')
-T([['مدل','چک‌پوینت','ویژگی کلیدی (تقریبی؛ با کارت مدل تأیید شود)'],
-['ParsBERT','HooshvareLab/bert-fa-base-uncased','BERT-base، پیش‌آموزش روی متن فارسی'],
-['mBERT','google-bert/bert-base-multilingual-cased','BERT-base چندزبانه، ~۱۰۰ زبان'],
-['DistilmBERT','distilbert/distilbert-base-multilingual-cased','تقطیرشده از mBERT، حدود نصف لایه‌ها'],
-['XLM-R base','FacebookAI/xlm-roberta-base','RoBERTa چندزبانه، دادهٔ بسیار بیشتر، واژگان بزرگ‌تر'],
-['TF-IDF + LR','—','خط پایهٔ غیرعصبی برای سنجش ارزش واقعی BERT']])
-P('هشدار: مشخصات معماری (تعداد لایه، اندازهٔ vocab، پارامترها) را قبل از انتشار از کارت رسمی هر مدل چک کنید.')
+T([["مدل", "چک‌پوینت", "معماری و زبان", "لایه", "واژگان"]]
+  + [[name, identifier, description, str(layers), f"{vocab:,}"]
+     for name, (identifier, description, layers, vocab) in MODEL_CARDS.items()]
+  + [["TF-IDF + LR", "—", "خط پایهٔ غیرعصبی", "—", "—"]])
+P("منبع مشخصات: کارت و فایل config.json هر چک‌پوینت در Hugging Face؛ شناسه‌های رسمی در جدول و منابع در README آمده‌اند.")
 H('۴. روش آزمایش')
 B('تنظیمات: MAX_LEN=128، LR=2e-5، ۳ epoch، batch=32.')
 B('سه seed (۴۲، ۴۳، ۴۴) برای هر مدل؛ گزارش میانگین ± انحراف معیار.')
 B('انتخاب بهترین epoch فقط با validation؛ test فقط یک‌بار در انتها.')
 B('معیارها: accuracy و macro-F1، آمار توکنایزر (طول توکن)، سرعت inference.')
-B('آزمون معناداری: McNemar برای هر جفت مدل. چون خطای معیار accuracy روی ۹۰۳۳ نمونه حدود ۰٫۳۵٪ است، اختلاف‌های زیر ~۰٫۷٪ را نباید «برتری» خواند (مثلاً ParsBERT و mBERT در کارت مدل فقط ۰٫۱۱ واحد فاصله دارند).')
+B('آزمون مک‌نمار اختلاف درستی پیش‌بینی‌ها را روی نمونه‌های هم‌ردیف می‌سنجد. مقادیر p خام‌اند و باید با توجه به تعدد مقایسه‌ها تفسیر شوند.')
 H('۵. تحلیل خطا')
 P('نوت‌بوک نمونه‌های «همه مدل‌ها غلط» و «اختلاف نظر» را در CSV ذخیره می‌کند تا دستی دسته‌بندی شوند (نویز برچسب، نفی، تضاد، طعنه…). نرخ خطا بر حسب وجود نفی/تضاد هم محاسبه می‌شود.')
 H('۶. نحوهٔ اجرا')
@@ -250,7 +261,7 @@ B('ابتدا QUICK=True (فقط تست سلامت، اعدادش را گزار�
 B('خروجی‌ها در Google Drive: summary.csv، mcnemar.csv، token_stats.csv، speed.csv، data_report.json، env.json.')
 H('۷. وضعیت راستی‌آزمایی')
 B('انجام‌شده: نوت‌بوک از scripts/build_nb.py ساخته و ساختارش با nbformat اعتبارسنجی شد (۲۱ سلول).')
-B('انجام‌شده: هر ۱۲ اجرای آموزش (۴ مدل × ۳ seed) و خط پایه روی Tesla T4 اجرا و در outputs/full/ ذخیره شدند.')
+B('انجام‌شده: هر ۱۲ اجرای آموزش (۴ مدل × ۳ seed) و خط پایه روی Tesla T4 اجرا و در outputs/full/bert/ ذخیره شدند.')
 B('انجام‌شده: خروجی‌ها با scripts/make_doc.py راستی‌آزمایی شدند (ترتیب مشترک نمونه‌ها، بازمحاسبهٔ دقت/Macro-F1، میانگین/انحراف معیار و شمارش‌های مک‌نمار).')
 B('برای اعداد و جدول‌های کامل نتایج، به گزارش bert-snappfood-results.docx مراجعه کنید.')
 d.save(str(Path(__file__).resolve().parent.parent/'docs'/'bert-comparison-guide.docx'))

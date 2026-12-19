@@ -1,0 +1,51 @@
+﻿comment,label,pred_ParsBERT,pred_mBERT,pred_DistilmBERT,pred_XLM-R,n_wrong,has_negation,has_contrast,my_category
+ضعف در ارسال سفارشات,SAD,SAD,HAPPY,SAD,SAD,1,False,False,سایر
+لطفا روی جعبه‌های پیتزا لیبل بزنید. مثلا ما 6 نوع پیتزای مختلف سفارش داده بودیم و سردرگم شدیم.,HAPPY,SAD,HAPPY,HAPPY,HAPPY,1,False,False,سایر
+پیک اسنپ خیلی بد بود غذا رو به صورت ایستاده توی نایلون آورده بود تحویل بده که بیشتر مواد ساندویچ ریخته بود ته نایلون. موقع تحویل هم توی زمان پنج شش ثانیه‌ای که ما رفتیم در رو باز کنیم چندین بار پیاپی زنگ زد. غذای رستوران عالی بود و حرف نداشت.,HAPPY,SAD,SAD,SAD,HAPPY,3,True,False,احساس ترکیبی
+مدت زمان تحویل سفارش خیلذ خوب بود. چیکن برگر هم مثل همیشه عالی اما کیفیت سیب زمینی اصلا خوب نبود مشخص بود که تو روغن مونده سرخ شده,HAPPY,HAPPY,SAD,HAPPY,SAD,2,True,True,احساس ترکیبی
+انتظار بیشتری از کیفیت داشتم,SAD,SAD,SAD,HAPPY,HAPPY,2,False,False,سایر
+ساندویچ پر پنیر یود فقط,HAPPY,HAPPY,SAD,HAPPY,SAD,2,False,True,غلط املایی یا زبان عامیانه
+Due to the economical status of the country in the past months I have lost my hope for any future for this country but regardless of all these difficulties Snapfood is acting like a beem of light in the darkness-. -it makes me feel that there might be a possibility that good things happen to us like the rest of the world-. -it is just because of your perfect services that I feel this way- Thank you for doing your job so flawless,HAPPY,SAD,HAPPY,SAD,HAPPY,2,False,False,زبان یا خط متفاوت
+مثل دفعات پیش کیفیت و طعم غذاها راضی کننده بودم، لازمه به چند نکته منفی هم اشاره کنم: طعم سس سالاد کرنبری به تلخی میزد! مزه آبلیمو تو فیله استریپس خیلی خوشایند نیست و بهتره حذف بشه!,HAPPY,HAPPY,SAD,HAPPY,HAPPY,1,True,False,احساس ترکیبی
+کیفیت هات داگ مثل همیشه عالی بود ولی متاسفانه کاملا سرد شده بود و نونش هم خورد شده بود,HAPPY,HAPPY,SAD,HAPPY,SAD,2,False,True,احساس ترکیبی
+خیلی شیرین بود یه کم دل آدمو میزد وگرنه خوب بود,HAPPY,SAD,SAD,SAD,HAPPY,3,False,False,احساس ترکیبی
+تاخیر داشت و به نظر میرسد که تاخیر احتمالا از طرف پیک اسنپ بوده است,SAD,SAD,SAD,SAD,HAPPY,1,False,False,سایر
+بر خلاف همیشه، داغ و تازه نبود.,HAPPY,SAD,SAD,HAPPY,SAD,3,True,False,برچسب مشکوک
+کیفیت غذا خوب بود از نظر مواد اولیه ولی خیلی خوب درست نشده بود، مزه نداشت، حتی نمکش به اندازه نبود. با کلی سس و نمک و فلفل باید خورده میشد.,HAPPY,HAPPY,HAPPY,HAPPY,SAD,1,True,True,احساس ترکیبی
+دو پرس فیله مرغ بوده، ولی سالاد کلم یکی بیشتر نبود.,SAD,SAD,HAPPY,SAD,SAD,1,True,True,نفی
+من ساتر سفارش دادم واسم وینستون اسلیم آورده,SAD,SAD,SAD,HAPPY,SAD,1,False,False,سایر
+حجم غذا خوب بود اما ماهی بدون هیچ دورچینی بود و سه چهار تا زیتون فقط کنارش بود، ماهی هم مزه دار نبود,HAPPY,HAPPY,SAD,SAD,SAD,3,True,True,احساس ترکیبی
+خییلیی مسخرست واسه 1:30 دقیقه برای وسایلی که آمادست,SAD,SAD,SAD,SAD,HAPPY,1,False,False,غلط املایی یا زبان عامیانه
+سلام کم خامه بودن,HAPPY,HAPPY,HAPPY,SAD,HAPPY,1,False,False,برچسب مشکوک
+طعم پیتزا بسیار معمولی بود و لذت خاصی نداشت بال سوخاری به نسبت خوب بود اما به کیفیت شعبه میدان مادر میرداماد نبود,SAD,SAD,SAD,HAPPY,SAD,1,True,True,احساس ترکیبی
+سالاد عالی و خیلی خوشمزه بود ولی بر خلاف پیتزاها مرغ سوخاری اصلا خوشمزه و تازه نبود خیلی تکه‌های درشت و توش نپخته و سفت بود در صورتی که تاکید کرده بودم خوب پخته شود,SAD,SAD,HAPPY,HAPPY,SAD,2,True,True,احساس ترکیبی
+ساندویچ استیک کبابی خیلی خوب بود ساندویچ‌مرغ پستو‌ بد نبود زمان انتظار زیاد بود و غذا به شدت سرد بود,HAPPY,HAPPY,SAD,HAPPY,HAPPY,1,True,False,احساس ترکیبی
+"یک بسته را نیاوردند , برای دفعه چندم بود",SAD,SAD,SAD,HAPPY,SAD,1,False,False,نفی
+از زولبیا و بامیه راضی هستم ممنون متاسفانه شیرینی لطیفه گردویی کیفیت مناسبی ندارد و بیشتر به لطیفه نسکافه‌ای یا شکلاتی شباهت و طعم تازه گی و لذیذ ی ندارد.,SAD,HAPPY,HAPPY,SAD,HAPPY,3,False,True,احساس ترکیبی
+انتظار من چیز دیگه‌ای بود غذای خاصی نبود یک زرشک پلو + کمی غوره گوشه‌ی ظرف ولی کیفیت غذا بعنوان زرشک پلو با مرغ خوب بود,HAPPY,SAD,HAPPY,HAPPY,HAPPY,1,True,True,احساس ترکیبی
+چیز برگر‌ خوب بود ولی سیب زمینی واقعا مونده بود و سرد شده بود.,SAD,HAPPY,SAD,HAPPY,SAD,2,False,True,احساس ترکیبی
+فوق العاده ولی حجم مرغ بسیار کم,HAPPY,SAD,HAPPY,HAPPY,HAPPY,1,False,True,احساس ترکیبی
+غذاش خوب بود ولی با 50٪ تخفیف بدون تخفیف غذاش نمی‌ارزید گرونه!,HAPPY,HAPPY,HAPPY,SAD,HAPPY,1,False,True,احساس ترکیبی
+کیک اپرا فوق العاده و جعبه پتی فور هم مثل همیشه عالی اما کیک‌های اپرا داخل جعبه کاملا روی هم افتاذه بودن و از وسط نصف شده بودن لطفا پیک تون حتما برای ارسال تذکر بدین چون واقعا نمی‌شه برای پذیرایی ازین کیک‌ها استفاده کرد.,HAPPY,HAPPY,HAPPY,SAD,HAPPY,1,True,True,احساس ترکیبی
+سلام بنده درخواست نوشابه مشکی نمودم ولی زردارسال گردید.,HAPPY,SAD,SAD,HAPPY,SAD,3,False,True,برچسب مشکوک
+با سلام برخی میوه‌ها متاسفانه کیفیت خوبی نداشتن,HAPPY,SAD,SAD,SAD,HAPPY,3,True,True,برچسب مشکوک
+حجمش فکر کنم کمتر از نیم کیلو بودا,SAD,SAD,SAD,SAD,HAPPY,1,False,False,غلط املایی یا زبان عامیانه
+متأسفانه کیفیت پیتزای نوستالژی نسبت به قبل خیلی خیلی افت کرده به طوری که به نظرم وفعه قبل عالی,SAD,SAD,HAPPY,HAPPY,SAD,2,False,True,سایر
+مقدار سسی که در سالاد ریخته شده بود بسیار زیاد بود,HAPPY,HAPPY,HAPPY,HAPPY,SAD,1,False,False,برچسب مشکوک
+لطفا همراه نوشیدنی نی ارسال فرمایید ضمنا پیک موظف است سفارش را به واحد مربوطه تحویل نماید، نه اینکه به نگهبانی ورودی ساختمان تحویل دهد,HAPPY,HAPPY,SAD,HAPPY,HAPPY,1,False,False,سایر
+کاهو و محتویات داخل نون خیلی کم بود,SAD,SAD,SAD,HAPPY,SAD,1,False,False,سایر
+اول از همه تشکر می‌کنم از پیک که در هوای سرد و بارونی زحمت کشیدند و غذا رو برای ما آوردند دوم اینکه غذا سرد بود ولی سردیش ربطی به پیک نداشت، سیب زمینی هیچ در و پیکری نداشت، از نظر حجم و کم روغن بودن عالی بود ولی متاسفانه بسته بندیش خیلی بد بود,SAD,HAPPY,SAD,HAPPY,HAPPY,3,True,True,احساس ترکیبی
+Be sheddat be sheddat lezzat bordam az ghaza hamechi khob bod,HAPPY,HAPPY,SAD,HAPPY,HAPPY,1,False,False,زبان یا خط متفاوت
+من فینگرفود پیتزایی سفارش دادم اما فینگرفود مرغ برام ارسال شده بود، ممنون میشم اگه برای ارسال سفارشات اینترنتی بیشتر دقت بشه.,SAD,SAD,SAD,HAPPY,SAD,1,False,True,سایر
+جعبه شیرینی با احتیاط حمل نشده بود و کمی له شده بودن,HAPPY,HAPPY,SAD,SAD,HAPPY,2,True,False,برچسب مشکوک
+ساندویچ نسبت به قیمتش خیلی کوچیک بود,HAPPY,SAD,HAPPY,HAPPY,HAPPY,1,False,False,برچسب مشکوک
+چند ساله مشتری باگتم و تا حالا نشده از سفارشم ناراضی باشم انواع سالاد، ساندویچ، برگر، پیتزا، دیپ دیش و پیش غذا رو تست کردم مواد اولیه‌ی مرغوب، طراحی چشم‌نواز و طعم خوب از ویژگی‌های همیشگی باگت بوده,HAPPY,HAPPY,SAD,SAD,HAPPY,2,True,True,نفی
+ژامبونش تنوری نبود لطفا به گوششون برسونید,SAD,SAD,SAD,HAPPY,SAD,1,True,False,نفی
+نونش سوخته بود بعضی جاهاش ومزه تلخ میداد,SAD,SAD,SAD,SAD,HAPPY,1,False,False,سایر
+خیلی خیلی دیر به دستم رسید,HAPPY,HAPPY,SAD,SAD,SAD,3,False,False,برچسب مشکوک
+به نظرم با توجه به این که فست بود هستش زمان رسیدنش خیلی طولانی بودش و من انتظار داشتم نهایتا نیم ساعت طول بکشه.,HAPPY,HAPPY,HAPPY,SAD,HAPPY,1,False,False,برچسب مشکوک
+بسته یامی باکس پیاز حلقه ایی سوخاری نداشت,SAD,SAD,SAD,SAD,HAPPY,1,True,False,نفی
+keyfiate ghaza vaghean Aali bood- kheili ham zood resid va ghaza hanoozam dagh bood- tooye tozihat ham neveshte boodam lotfan morgh sokhari ran bashad ke anjamesh dadan- kholase hame chi khoob bood ^^,HAPPY,HAPPY,SAD,SAD,HAPPY,2,False,False,زبان یا خط متفاوت
+ساندویچ بیکن مخصوص فوق العاده شور کوکتل آرژانتینی فقط به صورت پراکنده! سس و سوسیس بود (البته من خودم خواسته بودم گوجه و پیاز نزنن) بهترین ساندویچشون رست بیف بود که اونم بازم به قیمتش نمی‌ارزید- کلا ساندویچ رو میگیرید دستتون احساس شلی و کمبود میکنید:) خیلی گرونه و کیفیت خاصی هم نداره,SAD,SAD,SAD,HAPPY,SAD,1,False,True,احساس ترکیبی
+مقدارساندویچ بسیار کم ومختصر بود. به نسبت قیمت به صرفه نیست,SAD,HAPPY,HAPPY,SAD,SAD,2,True,False,سایر
+با سلام و تشکر من قبلا گفته بودم هات چیک تو سفارشات کارد و چنگال و قاشق در نظر نمی‌گیره. شما گفتید توی سفارش قید کنم اما من جایی برای تذکر پیدا نکردم. ممنون میشم راهنمایی کنید,HAPPY,SAD,HAPPY,HAPPY,HAPPY,1,True,True,سایر

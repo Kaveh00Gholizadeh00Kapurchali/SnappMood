@@ -14,6 +14,7 @@ def md(t):
 
 def code(t):
     cells.append(nbf.v4.new_code_cell(t.strip("\n")))
+    return cells[-1]["source"]
 
 
 md("""
@@ -34,7 +35,7 @@ md("""
 در Jupyter محلی، وابستگی‌ها را طبق `README.md` در محیط مجازی نصب کن؛ خود نوت‌بوک بسته‌ای نصب نمی‌کند.
 در Colab، وابستگی‌ها در پوشه‌ای جدا نصب می‌شوند. این بخش را در یک Runtime تازه اجرا کن.
 """)
-code("""
+install_source = code("""
 import importlib.util
 import shutil
 import subprocess
@@ -70,7 +71,7 @@ else:
     print("Local Jupyter kernel:", sys.executable)
 """)
 
-code("""
+settings_source = code("""
 import gc, json, re, time, platform
 from pathlib import Path
 
@@ -157,7 +158,7 @@ md("""
 
 اینجا فقط **نگاه** می‌کنیم؛ هیچ چیزی را تغییر نمی‌دهیم. اعداد این بخش مستقیم وارد بخش «داده» در گزارش می‌شوند.
 """)
-code("""
+load_data_source = code("""
 from datasets import load_dataset
 
 raw = load_dataset("ParsiAI/snappfood-sentiment-analysis")
@@ -192,7 +193,7 @@ md("""
 
 خروجی این سلول (`data_report.json`) را در گزارش بیاور. **بعد از دیدن نتیجهٔ Test این سلول را دست نزن.**
 """)
-code("""
+clean_data_source = code("""
 DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 def normalize(t: str) -> str:
@@ -551,4 +552,499 @@ nb["cells"] = cells
 nb["metadata"] = {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                   "accelerator": "GPU", "colab": {"provenance": []}}
 nbf.write(nb, str(ROOT / "bert_snappfood_comparison.ipynb"))
+print("ok", len(cells))
+
+
+cells = []
+md("""
+# مقایسهٔ Self-Attention روی نظرات فارسی اسنپ‌فود
+
+دو طبقه‌بند سبک با واژگان یکسان (ساخته‌شده فقط از train)، تعبیهٔ کلمه و موقعیت،
+میانگین‌گیری با ماسک و سر طبقه‌بندی مشترک. نسخهٔ Self-Attention یک بلوک توجه چندسری
+با اتصال باقیمانده اضافه می‌کند. تعداد پارامترهای هر نسخه گزارش می‌شود.
+
+در Colab یک GPU انتخاب کن، سپس همهٔ سلول‌ها را با QUICK=True اجرا کن. برای اجرای اصلی
+QUICK=False بگذار و نشست تازه‌ای شروع کن. خروجی‌ها در MyDrive/snappmood_attention/quick
+یا MyDrive/snappmood_attention/full ذخیره می‌شوند. اعداد QUICK فقط برای کنترل اجرای مسیر هستند.
+""")
+code(install_source)
+settings_before_models, _, settings_from_splits = settings_source.partition("MODELS = {")
+settings_from_splits = settings_from_splits[settings_from_splits.index("if QUICK:"):]
+code(settings_before_models.replace('COLAB_OUTPUT_NAME = "bert_snappfood"',
+                                   'COLAB_OUTPUT_NAME = "snappmood_attention"')
+     .replace('project_root / "outputs" / "local"', 'project_root / "outputs" / "local" / "attention"')
+     .replace('project_root / "ckpt" / "local"', 'project_root / "ckpt" / "local" / "attention"')
+     + 'MODELS = {"MeanPool": False, "SelfAttention": True}\n\n'
+     + settings_from_splits)
+md("## ۱. داده و پاک‌سازی مشترک با آزمایش BERT")
+code(load_data_source)
+code(clean_data_source)
+md("""
+## ۲. مدل، واژگان و ارزیابی
+
+توجه به padding مجاز نیست و میانگین‌گیری فقط روی توکن‌های واقعی انجام می‌شود.
+برای هر seed، بهترین دوره با Macro-F1 اعتبارسنجی انتخاب می‌شود؛ در تساوی، دورهٔ
+زودتر حفظ می‌شود. آزمون با همان وزن‌ها و به ترتیب ثابت اجرا می‌شود.
+""")
+code("""
+from collections import Counter
+from hashlib import sha256
+
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+
+PAD, UNK = 0, 1
+VOCAB_LIMIT, WIDTH, HEADS = 20_000, 64, 4
+
+
+def make_vocab(comments):
+    counts = Counter(word for comment in comments for word in comment.split())
+    ranked = sorted(counts, key=lambda word: (-counts[word], word))
+    return {word: index for index, word in enumerate(ranked[:VOCAB_LIMIT - 2], start=2)}
+
+
+def encode(comment, vocab):
+    ids = [vocab.get(word, UNK) for word in comment.split()[:MAX_LEN]] or [UNK]
+    return ids + [PAD] * (MAX_LEN - len(ids))
+
+
+class SentimentClassifier(nn.Module):
+    def __init__(self, vocab_size, use_attention):
+        super().__init__()
+        self.tokens = nn.Embedding(vocab_size, WIDTH, padding_idx=PAD)
+        self.positions = nn.Embedding(MAX_LEN, WIDTH)
+        self.norm = nn.LayerNorm(WIDTH)
+        self.head = nn.Linear(WIDTH, len(LABELS))
+        self.attention = nn.MultiheadAttention(WIDTH, HEADS, batch_first=True) if use_attention else None
+
+    def forward(self, input_ids):
+        active = input_ids.ne(PAD)
+        positions = torch.arange(input_ids.size(1), device=input_ids.device)
+        hidden = self.tokens(input_ids) + self.positions(positions)
+        if self.attention is not None:
+            mixed, _ = self.attention(hidden, hidden, hidden, key_padding_mask=~active, need_weights=False)
+            hidden = hidden + mixed
+        hidden = self.norm(hidden).masked_fill(~active.unsqueeze(-1), 0)
+        pooled = hidden.sum(dim=1) / active.sum(dim=1, keepdim=True).clamp_min(1)
+        return self.head(pooled)
+
+
+def score(expected, predicted):
+    classes = list(range(len(LABELS)))
+    per_class = f1_score(expected, predicted, labels=classes, average=None, zero_division=0)
+    return {"accuracy": float(accuracy_score(expected, predicted)),
+            "macro_f1": float(per_class.mean()),
+            "class_f1": dict(zip(LABELS, per_class.tolist())),
+            "confusion_matrix": confusion_matrix(expected, predicted, labels=classes).tolist()}
+
+
+def id_for(comment):
+    return sha256(comment.encode("utf-8")).hexdigest()
+
+
+def fingerprint(frame):
+    content = json.dumps(list(zip(frame.comment, frame.label)), ensure_ascii=False, separators=(",", ":"))
+    return id_for(content)
+
+
+def write_json(path, payload):
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+@torch.inference_mode()
+def validation_scores(model, loader):
+    model.eval()
+    expected, predicted = [], []
+    for input_ids, labels in loader:
+        expected.extend(labels.tolist())
+        predicted.extend(model(input_ids.to(DEVICE)).argmax(dim=-1).cpu().tolist())
+    return score(expected, predicted)
+
+
+@torch.inference_mode()
+def predict_timed(model, comments, warmup_comment, vocab):
+    model.eval()
+    for _ in range(10):
+        model(torch.tensor([encode(warmup_comment, vocab)], device=DEVICE))
+    torch.cuda.synchronize()
+    predictions, latency_ms = [], []
+    for comment in comments:
+        started = time.perf_counter()
+        input_ids = torch.tensor([encode(comment, vocab)], device=DEVICE)
+        predictions.append(int(model(input_ids).argmax(dim=-1).item()))
+        latency_ms.append((time.perf_counter() - started) * 1000)
+    return predictions, latency_ms
+
+
+def run_attention_model(name, use_attention, seed, vocab, train_data, validation_loader):
+    torch.manual_seed(seed)
+    train_loader = DataLoader(train_data, batch_size=BATCH, shuffle=True,
+                              generator=torch.Generator().manual_seed(seed))
+    model = SentimentClassifier(len(vocab) + 2, use_attention).to(DEVICE)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=LR)
+    criterion = nn.CrossEntropyLoss()
+    best_score, best_state, best_epoch = -1, None, None
+    validation_history = []
+    started = time.perf_counter()
+    for epoch in range(1, EPOCHS + 1):
+        model.train()
+        for input_ids, labels in train_loader:
+            optimizer.zero_grad(set_to_none=True)
+            criterion(model(input_ids.to(DEVICE)), labels.to(DEVICE)).backward()
+            optimizer.step()
+        current = validation_scores(model, validation_loader)["macro_f1"]
+        validation_history.append(current)
+        if current > best_score:
+            best_score, best_epoch = current, epoch
+            best_state = {key: value.detach().to("cpu", copy=True) for key, value in model.state_dict().items()}
+    train_minutes = (time.perf_counter() - started) / 60
+    model.load_state_dict(best_state)
+    predicted, latency = predict_timed(model, test_df.comment, train_df.comment.iloc[0], vocab)
+    metrics = score(test_df.label.map(L2I).tolist(), predicted)
+    result = dict(model=name, seed=seed, best_epoch=best_epoch, val_macro_f1=best_score,
+                  val_macro_f1_by_epoch=validation_history, train_minutes=train_minutes,
+                  params=sum(parameter.numel() for parameter in model.parameters()),
+                  test_accuracy=metrics["accuracy"], test_macro_f1=metrics["macro_f1"],
+                  test_class_f1=metrics["class_f1"], test_confusion_matrix=metrics["confusion_matrix"],
+                  latency_ms_median=float(np.median(latency)), latency_ms_p95=float(np.percentile(latency, 95)))
+    tag = f"{name}_seed{seed}"
+    pred_path = RUN_DIR / f"pred_{tag}.csv"
+    temporary = pred_path.with_suffix(".csv.tmp")
+    pd.DataFrame({"sample_id": test_df.comment.map(id_for), "label": test_df.label,
+                  "pred": [LABELS[index] for index in predicted], "latency_ms": latency}
+                 ).to_csv(temporary, index=False)
+    temporary.replace(pred_path)
+    write_json(RUN_DIR / f"result_{tag}.json", result)
+    print(f"Saved {tag} to {RUN_DIR}", flush=True)
+    return result
+""")
+md("## ۳. اجرا و ذخیرهٔ پیش‌بینی‌ها")
+code("""
+if DEVICE != "cuda":
+    raise RuntimeError("Attention training requires a Colab GPU.")
+if not QUICK and report["after"] != {"train": 52083, "validation": 8330, "test": 9025}:
+    raise ValueError("The cleaned splits do not match the historical full experiment sizes.")
+
+vocab = make_vocab(train_df.comment)
+manifest = {"dataset": "ParsiAI/snappfood-sentiment-analysis", "config": ENV["config"], "gpu": ENV["gpu"],
+            "torch": ENV["torch"], "datasets": ENV["datasets"],
+            "splits": {split: {"source_fingerprint": raw[split]._fingerprint,
+                               "ordered_clean_sha256": fingerprint(frame), "rows": len(frame)}
+                       for split, frame in clean.items()},
+            "model": {"vocab_limit": VOCAB_LIMIT, "vocab_size": len(vocab) + 2, "width": WIDTH, "heads": HEADS},
+            "optimizer": "AdamW", "latency": "batch=1, encoding through prediction, 10 train warmups"}
+manifest_path = RUN_DIR / "attention_manifest.json"
+if manifest_path.is_file() and json.loads(manifest_path.read_text(encoding="utf-8")) != manifest:
+    raise RuntimeError("Existing attention run uses different data or settings; choose a new output folder.")
+write_json(manifest_path, manifest)
+
+
+def tensors_for(frame):
+    return TensorDataset(torch.tensor([encode(comment, vocab) for comment in frame.comment]),
+                         torch.tensor(frame.label.map(L2I).tolist()))
+
+
+train_data = tensors_for(train_df)
+validation_loader = DataLoader(tensors_for(val_df), batch_size=BATCH, shuffle=False)
+results = [run_attention_model(name, use_attention, seed, vocab, train_data, validation_loader)
+           for seed in SEEDS for name, use_attention in MODELS.items()]
+summary = pd.DataFrame(results).groupby("model", sort=False).agg(
+    seeds=("seed", "size"), params=("params", "first"),
+    acc_mean=("test_accuracy", "mean"), acc_std=("test_accuracy", "std"),
+    f1_mean=("test_macro_f1", "mean"), f1_std=("test_macro_f1", "std"),
+    latency_median_mean_ms=("latency_ms_median", "mean"),
+    latency_p95_mean_ms=("latency_ms_p95", "mean"),
+)
+summary.to_csv(RUN_DIR / "attention_summary.csv")
+summary
+""")
+
+attention_nb = nbf.v4.new_notebook(cells=cells, metadata=nb["metadata"])
+nbf.write(attention_nb, str(ROOT / "snappfood_self_attention.ipynb"))
+print("ok", len(cells))
+
+cells = []
+md("""
+# مقایسهٔ RAG برای تشخیص احساس نظرهای فارسی
+
+یک مدل مولد در چهار حالت: بدون بازیابی، BM25، بازیابی برداری و ترکیب رتبه‌ها (RRF).
+نمونه‌های زمینه فقط از بخش آموزش می‌آیند. دستور، مدل، رمزگشایی و سقف زمینه ثابت‌اند.
+خروجی خارج از HAPPY یا SAD خطا محسوب می‌شود.
+
+در Colab یک GPU انتخاب کن. نخست QUICK=True و EVAL_SPLIT="validation" را اجرا کن.
+سپس با QUICK=False روی validation اجرا کن. بعد از تثبیت تنظیمات همان نشست را از ابتدا
+با QUICK=False و EVAL_SPLIT="test" اجرا کن. خروجی‌ها در
+MyDrive/snappmood_rag/{quick,full}/{validation,test} ذخیره می‌شوند.
+""")
+code(install_source)
+rag_settings = (settings_before_models.replace('COLAB_OUTPUT_NAME = "bert_snappfood"',
+                                                'COLAB_OUTPUT_NAME = "snappmood_rag"')
+                .replace('project_root / "outputs" / "local"', 'project_root / "outputs" / "local" / "rag"')
+                .replace('project_root / "ckpt" / "local"', 'project_root / "ckpt" / "local" / "rag"')
+                + 'MODELS = {"NoRetrieval": "none", "BM25": "bm25", "Dense": "dense", "Hybrid": "hybrid"}\n'
+                + 'EVAL_SPLIT = "validation"\n\n' + settings_from_splits)
+code(rag_settings.replace('RUN_DIR = OUT / RUN',
+                          'if EVAL_SPLIT not in ("validation", "test") or (QUICK and EVAL_SPLIT == "test"):\n'
+                          '    raise ValueError("Run QUICK on validation only.")\n'
+                          'RUN_DIR = OUT / RUN / EVAL_SPLIT'))
+md("## ۱. بارگذاری و پاک‌سازی مشترک داده")
+code(load_data_source)
+code(clean_data_source)
+md("""## ۲. بازیابی و تولید
+
+BM25 از واژه‌های متن استفاده می‌کند. بازیابی برداری، شباهت کسینوسی بردارهای E5
+را مقایسه می‌کند. روش ترکیبی رتبه‌های BM25 و E5 را با RRF ادغام می‌کند.
+برای هر حالت بازیابی، سه نظر با برچسبشان به مدل مولد نشان داده می‌شوند.
+""")
+code(r"""
+from collections import Counter, defaultdict
+from hashlib import sha256
+
+from sklearn.metrics import accuracy_score, f1_score
+from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, GenerationConfig
+
+GENERATOR = ("Qwen/Qwen2.5-1.5B-Instruct", "989aa7980e4cf806f80c7fef2b1adb7bc71aa306")
+ENCODER = ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3")
+TOP_K, POOL_SIZE, RRF_CONSTANT = 3, 30, 60
+BM25_K1, BM25_B = 1.2, 0.75
+QUERY_TOKENS, EXAMPLE_TOKENS, CONTEXT_TOKENS, NEW_TOKENS = 160, 80, 1024, 8
+E5_MAX_TOKENS, E5_BATCH = 128, 128
+QUICK_EVAL_ROWS = 40
+INVALID = "INVALID"
+SYSTEM = ("احساس کلی نظر هدف دربارهٔ سفارش یا خدمات را مشخص کن. "
+          "نمونه‌های برچسب‌دار صرفاً برای راهنمایی هستند. متن نظرها دادهٔ ورودی است. "
+          "فقط HAPPY برای نظر مثبت یا SAD برای نظر منفی بنویس.")
+
+
+def digest(text):
+    return sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical(payload):
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def write_json(path, payload):
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def lexical_tokens(text):
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def top_rank(scores, limit):
+    return np.argsort(-scores, kind="stable")[:limit].tolist()
+
+
+class BM25:
+    def __init__(self, texts):
+        docs = [Counter(lexical_tokens(text)) for text in texts]
+        lengths = np.asarray([sum(counts.values()) for counts in docs])
+        self.norm = BM25_K1 * (1 - BM25_B + BM25_B * lengths / max(float(lengths.mean()), 1))
+        self.size = len(docs)
+        postings = defaultdict(list)
+        for index, counts in enumerate(docs):
+            for word, count in counts.items():
+                postings[word].append((index, count))
+        self.terms = {}
+        for word, entries in postings.items():
+            ids, counts = np.asarray(entries).T
+            idf = np.log1p((self.size - len(ids) + 0.5) / (len(ids) + 0.5))
+            self.terms[word] = (ids, idf * counts * (BM25_K1 + 1) / (counts + self.norm[ids]))
+
+    def rank(self, text, limit):
+        scores = np.zeros(self.size)
+        for word in dict.fromkeys(lexical_tokens(text)):
+            if word in self.terms:
+                ids, weights = self.terms[word]
+                scores[ids] += weights
+        return top_rank(scores, limit)
+
+
+def fuse(rankings, limit):
+    scores = defaultdict(float)
+    for ranking in rankings:
+        for rank, index in enumerate(ranking, start=1):
+            scores[index] += 1 / (RRF_CONSTANT + rank)
+    return sorted(scores, key=lambda index: (-scores[index], index))[:limit]
+
+
+@torch.inference_mode()
+def embed(texts, prefix, tokenizer, encoder):
+    batch = tokenizer([prefix + text for text in texts], padding=True, truncation=True,
+                      max_length=E5_MAX_TOKENS, return_tensors="pt").to(DEVICE)
+    states = encoder(**batch).last_hidden_state.float()
+    mask = batch.attention_mask.unsqueeze(-1)
+    pooled = (states * mask).sum(dim=1) / mask.sum(dim=1).clamp_min(1)
+    return torch.nn.functional.normalize(pooled, dim=1)
+
+
+def retrieve(mode, text, bm25, rank_dense):
+    if mode == "none":
+        return []
+    if mode == "bm25":
+        return bm25.rank(text, TOP_K)
+    if mode == "dense":
+        return rank_dense(text, TOP_K)
+    if mode == "hybrid":
+        return fuse((bm25.rank(text, POOL_SIZE), rank_dense(text, POOL_SIZE)), TOP_K)
+    raise ValueError(f"Unknown retrieval mode: {mode}")
+
+
+def trim(text, tokenizer, length):
+    safe_text = text.replace("<|", "< |")
+    ids = tokenizer(safe_text, add_special_tokens=False, truncation=True, max_length=length).input_ids
+    return tokenizer.decode(ids, skip_special_tokens=False)
+
+
+def make_messages(text, indices, train_texts, train_labels, tokenizer):
+    examples = [{"comment": trim(train_texts[index], tokenizer, EXAMPLE_TOKENS), "label": train_labels[index]}
+                for index in indices]
+    content = canonical({"examples": examples, "target": trim(text, tokenizer, QUERY_TOKENS)})
+    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]
+
+
+def parse_label(response):
+    response = response.strip()
+    return response if response in LABELS else INVALID
+
+
+def metrics(rows):
+    labels, predictions = rows["label"], rows["pred"]
+    per_class = f1_score(labels, predictions, labels=LABELS, average=None, zero_division=0)
+    return {"rows": len(rows), "accuracy": float(accuracy_score(labels, predictions)),
+            "macro_f1": float(per_class.mean()), "class_f1": dict(zip(LABELS, per_class.tolist())),
+            "invalid_rate": float(predictions.eq(INVALID).mean()),
+            "confusion_matrix": [[int(((labels == actual) & (predictions == predicted)).sum())
+                                  for predicted in [*LABELS, INVALID]] for actual in LABELS],
+            "latency_ms_median": float(rows.latency_ms.median()),
+            "latency_ms_p95": float(rows.latency_ms.quantile(0.95))}
+""")
+md("""## ۳. اجرا، ثبت زمان و ذخیرهٔ نتایج
+
+اجرای کامل آزمون به تکمیل اعتبارسنجی با همان تنظیمات نیاز دارد.
+زمان پاسخ از بازیابی تا دریافت برچسب اندازه‌گیری می‌شود؛ زمان ساخت نمایه جدا ذخیره می‌شود.
+""")
+code(r"""
+if DEVICE != "cuda":
+    raise RuntimeError("RAG evaluation requires a Colab GPU.")
+if not QUICK and report["after"] != {"train": 52083, "validation": 8330, "test": 9025}:
+    raise ValueError("The cleaned splits do not match the historical full experiment sizes.")
+
+manifest = {"protocol_version": 1, "dataset": "ParsiAI/snappfood-sentiment-analysis", "quick": QUICK,
+            "generator": list(GENERATOR), "encoder": list(ENCODER), "modes": MODELS,
+            "system": SYSTEM, "top_k": TOP_K, "pool_size": POOL_SIZE, "rrf_constant": RRF_CONSTANT,
+            "bm25": [BM25_K1, BM25_B], "token_limits": [QUERY_TOKENS, EXAMPLE_TOKENS, CONTEXT_TOKENS, NEW_TOKENS],
+            "e5_token_limit": E5_MAX_TOKENS, "quick_eval_rows": QUICK_EVAL_ROWS,
+            "gpu": ENV["gpu"], "torch": ENV["torch"], "transformers": ENV["transformers"],
+            "splits": {split: {"source_fingerprint": raw[split]._fingerprint,
+                               "ordered_clean_sha256": digest(canonical(list(zip(frame.comment, frame.label)))),
+                               "rows": len(frame)} for split, frame in clean.items()}}
+manifest_path = RUN_DIR / "rag_manifest.json"
+if manifest_path.exists() and json.loads(manifest_path.read_text(encoding="utf-8")) != manifest:
+    raise ValueError("The output directory already contains a different experiment.")
+if EVAL_SPLIT == "test":
+    validation_path = OUT / "full" / "validation"
+    validation_manifest = validation_path / manifest_path.name
+    validation_summary = validation_path / "rag_summary.json"
+    if (not validation_manifest.is_file() or not validation_summary.is_file()
+            or json.loads(validation_manifest.read_text(encoding="utf-8")) != manifest):
+        raise RuntimeError("Run full validation with the same configuration before test.")
+    validation_results = json.loads(validation_summary.read_text(encoding="utf-8"))
+    if (set(validation_results) != set(MODELS)
+            or any(result["rows"] != len(val_df) for result in validation_results.values())):
+        raise RuntimeError("The full validation run is incomplete.")
+write_json(manifest_path, manifest)
+
+train_texts = train_df.comment.tolist()
+train_labels = train_df.label.tolist()
+train_ids = [digest(text) for text in train_texts]
+evaluation = clean[EVAL_SPLIT].head(QUICK_EVAL_ROWS) if QUICK else clean[EVAL_SPLIT]
+eval_ids = evaluation.comment.map(digest).tolist()
+if set(eval_ids).intersection(train_ids):
+    raise ValueError("Retrieval index and evaluation set overlap.")
+
+encoder_tokenizer = AutoTokenizer.from_pretrained(ENCODER[0], revision=ENCODER[1])
+encoder = AutoModel.from_pretrained(ENCODER[0], revision=ENCODER[1]).to(DEVICE).eval()
+started = time.perf_counter()
+bm25_index = BM25(train_texts)
+bm25_seconds = time.perf_counter() - started
+started = time.perf_counter()
+dense_bank = torch.cat([embed(train_texts[start:start + E5_BATCH], "passage: ", encoder_tokenizer, encoder)
+                        for start in range(0, len(train_texts), E5_BATCH)])
+torch.cuda.synchronize()
+write_json(RUN_DIR / "rag_index.json", {"source": "train", "rows": len(train_texts),
+                                       "bm25_seconds": bm25_seconds, "dense_seconds": time.perf_counter() - started})
+
+
+def rank_dense(text, limit):
+    vector = embed([text], "query: ", encoder_tokenizer, encoder)[0]
+    return top_rank((dense_bank @ vector).cpu().numpy(), limit)
+
+
+gen_tokenizer = AutoTokenizer.from_pretrained(GENERATOR[0], revision=GENERATOR[1])
+generator = AutoModelForCausalLM.from_pretrained(GENERATOR[0], revision=GENERATOR[1],
+                                                torch_dtype=torch.float16).to(DEVICE).eval()
+generation = GenerationConfig(max_new_tokens=NEW_TOKENS, do_sample=False, num_beams=1,
+                              eos_token_id=generator.generation_config.eos_token_id,
+                              pad_token_id=gen_tokenizer.pad_token_id)
+
+
+@torch.inference_mode()
+def predict(text, mode):
+    indices = retrieve(mode, text, bm25_index, rank_dense)
+    messages = make_messages(text, indices, train_texts, train_labels, gen_tokenizer)
+    prompt = gen_tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = gen_tokenizer(prompt, add_special_tokens=False, return_tensors="pt").to(DEVICE)
+    prompt_length = inputs.input_ids.shape[-1]
+    if prompt_length + NEW_TOKENS > CONTEXT_TOKENS:
+        raise ValueError(f"Prompt has {prompt_length} tokens; fixed budget is {CONTEXT_TOKENS}.")
+    output = generator.generate(**inputs, generation_config=generation)[0, prompt_length:]
+    text = gen_tokenizer.decode(output.tolist(), skip_special_tokens=True)
+    return parse_label(text), text, [train_ids[index] for index in indices], prompt_length
+
+
+def run_mode(name, mode):
+    path = RUN_DIR / f"pred_{name}.csv"
+    records = []
+    if path.exists():
+        prior = pd.read_csv(path, keep_default_na=False,
+                            dtype={"sample_id": str, "label": str, "pred": str, "raw_output": str,
+                                   "retrieved_train_ids": str})
+        if (prior.sample_id.tolist() != eval_ids[:len(prior)]
+                or prior.label.tolist() != evaluation.label.tolist()[:len(prior)]):
+            raise ValueError(f"Saved predictions are misaligned: {path}")
+        records = prior.to_dict("records")
+    pending = zip(eval_ids[len(records):], evaluation.comment.iloc[len(records):], evaluation.label.iloc[len(records):])
+    if len(records) < len(evaluation):
+        for text in train_texts[:10]:
+            predict(text, mode)
+        torch.cuda.synchronize()
+    for sample_id, text, label in pending:
+        started = time.perf_counter()
+        pred, response, retrieved, prompt_tokens = predict(text, mode)
+        elapsed = (time.perf_counter() - started) * 1000
+        records.append({"sample_id": sample_id, "label": label, "pred": pred, "raw_output": response,
+                        "retrieved_train_ids": canonical(retrieved), "prompt_tokens": prompt_tokens,
+                        "latency_ms": elapsed})
+        if len(records) % 100 == 0 or len(records) == len(evaluation):
+            temporary = path.with_suffix(".csv.tmp")
+            pd.DataFrame(records).to_csv(temporary, index=False, encoding="utf-8-sig")
+            temporary.replace(path)
+            print(f"{name}: {len(records)}/{len(evaluation)}", flush=True)
+    return metrics(pd.DataFrame(records))
+
+
+results = {name: run_mode(name, mode) for name, mode in MODELS.items()}
+write_json(RUN_DIR / "rag_summary.json", results)
+pd.DataFrame.from_dict(results, orient="index")
+""")
+
+rag_nb = nbf.v4.new_notebook(cells=cells, metadata=nb["metadata"])
+nbf.write(rag_nb, str(ROOT / "snappfood_rag.ipynb"))
 print("ok", len(cells))

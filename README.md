@@ -3,7 +3,7 @@
 مقایسهٔ عادلانهٔ ParsBERT، mBERT، DistilmBERT و XLM-R در برابر خط پایهٔ TF-IDF + LR روی دیتاست
 `ParsiAI/snappfood-sentiment-analysis` (دو کلاس HAPPY/SAD) با هایپرپارامتر یکسان، سه seed و آزمون معناداری مک‌نمار.
 
-وضعیت: هر ۱۲ اجرای آموزش (۴ مدل × ۳ seed) روی Tesla T4 کامل شده و نتایج `outputs/full/` با
+وضعیت: هر ۱۲ اجرای آموزش (۴ مدل × ۳ seed) روی Tesla T4 کامل شده و نتایج `outputs/full/bert/` با
 `scripts/make_doc.py` راستی‌آزمایی می‌شوند (ترتیب نمونه‌ها، بازمحاسبهٔ دقت/Macro-F1، میانگین‌ها و شمارش‌های مک‌نمار).
 
 ## نتایج
@@ -18,7 +18,7 @@
 | DistilmBERT | ۸۶٫۸۷ ± ۰٫۱۷ | ۸۶٫۸۵ ± ۰٫۱۶ | ۱۳۵٫۳ | ۸٫۱ | ۴٫۵۱ | ۱٬۲۴۵ |
 | TF-IDF + LR | ۸۶٫۰۸ | ۸۶٫۰۵ | — | — | — | — |
 
-خطای معیار دقت روی ۹٬۰۲۵ نمونه حدود ۰٫۳۵٪ است، پس اختلاف‌های کوچک‌تر از ~۰٫۷٪ را «برتری» نگیرید.
+اختلاف دقت را با پیش‌بینی‌های هم‌ردیف تفسیر کنید؛ مک‌نمار مستقیماً اختلاف Macro-F1 را نمی‌سنجد.
 
 **آزمون مک‌نمار (۱۸ جفت، `mcnemar.csv`):** XLM-R در بیشتر seedها به‌طور معنادار از DistilmBERT و mBERT بهتر است
 (مثلاً DistilmBERT ↔ XLM-R: ‏p < 0.001 و 0.0078)؛ ولی اختلاف ParsBERT ↔ mBERT در هیچ seedی معنادار نیست
@@ -32,8 +32,8 @@
 | validation | ۸٬۳۳۷ | ۸٬۳۳۰ | ۰ | ۰ | ۷ |
 | test | ۹٬۰۳۳ | ۹٬۰۲۵ | ۱ | ۰ | ۷ |
 
-نرمال‌سازی (ی/ک عربی، نیم‌فاصله، اعراب، کشیدگی، ارقام) یک‌بار و برای همهٔ مدل‌ها یکسان انجام می‌شود؛
-متن‌های متناقض، تکراری و هم‌پوشانِ بین بخش‌ها حذف می‌شوند تا نشتی داده باقی نماند.
+نرمال‌سازی (ی و ک عربی، اعراب، کشیده، تکرار حروف، فاصله‌ها و ارقام) یک بار و برای همهٔ مدل‌ها یکسان انجام می‌شود؛
+متن‌های یکسان پس از نرمال‌سازی بین بخش‌ها کنار گذاشته می‌شوند.
 
 ## مدل‌ها
 
@@ -44,6 +44,11 @@
 | DistilmBERT | `distilbert/distilbert-base-multilingual-cased` | ۱۱۹٬۵۴۷ | ۱٫۹۷ | ۱٫۶۲٪ |
 | XLM-R | `FacebookAI/xlm-roberta-base` | ۲۵۰٬۰۰۲ | ۱٫۵۰ | ۰٫۴۹٪ |
 
+منابع: کارت‌های رسمی [ParsBERT](https://huggingface.co/HooshvareLab/bert-fa-base-uncased)،
+[mBERT](https://huggingface.co/google-bert/bert-base-multilingual-cased)،
+[DistilmBERT](https://huggingface.co/distilbert/distilbert-base-multilingual-cased) و
+[XLM-R](https://huggingface.co/FacebookAI/xlm-roberta-base)، به‌همراه `config.json` هر چک‌پوینت.
+
 ## روش آزمایش
 
 - تنظیمات مشترک همهٔ مدل‌ها: `MAX_LEN=128`، `LR=2e-5`، ۳ epoch، `batch=32`، `SEEDS=[42, 43, 44]`.
@@ -53,7 +58,7 @@
 
 ## تحلیل خطا
 
-حضور نفی یا تضاد در متن، نرخ خطای همهٔ مدل‌ها را چند واحد بالا می‌برد (seed نخست، `error_rate_by_pattern.csv`):
+در نظرهای دارای نشانگر نفی یا تضاد، نرخ خطای مشاهده‌شده بیشتر بود (seed نخست، `error_rate_by_pattern.csv`):
 
 | الگو | تعداد | ParsBERT | mBERT | DistilmBERT | XLM-R |
 |---|---:|---:|---:|---:|---:|
@@ -63,7 +68,18 @@
 | با تضاد | ۲٬۸۹۵ | ۱۶٫۱ | ۱۶٫۹ | ۱۶٫۸ | ۱۵٫۵ |
 
 دو فایل `errors_all_models_wrong.csv` (همهٔ مدل‌ها غلط) و `errors_disagreement.csv` (اختلاف نظر)
-هر کدام ۵۰ نمونهٔ نمونه‌گیری‌شده با ستون خالی `my_category` برای دسته‌بندی دستی دارند.
+هر کدام ۵۰ نمونه با دستهٔ ثبت‌شده در `my_category` دارند. شمارش‌ها و نمونه‌ها در [تحلیل کیفی خطا](docs/error-analysis.md) آمده‌اند.
+روش ارزیابی مرحلهٔ بعد در [پروتکل ارزیابی](docs/evaluation-protocol.md) ثبت شده است.
+
+آزمایش توسعه: `snappfood_self_attention.ipynb` دو طبقه‌بند سبک با و بدون Self-Attention را
+روی همان پاک‌سازی و تقسیم داده مقایسه می‌کند. هر دو نوت‌بوک از `scripts/build_nb.py` ساخته
+می‌شوند. در Colab یک GPU انتخاب کنید و ابتدا با `QUICK=True` اجرا کنید؛ اجرای اصلی با
+`QUICK=False` خروجی را جداگانه در `MyDrive/snappmood_attention/full` می‌نویسد.
+
+`snappfood_rag.ipynb` با یک مدل مولد ثابت، حالت بدون بازیابی، BM25، بازیابی برداری و
+ترکیب رتبه‌ها را مقایسه می‌کند. هر دو نمایه فقط از train ساخته می‌شوند. در Colab با GPU
+به‌ترتیب `QUICK=True` روی validation، `QUICK=False` روی validation و پس از تثبیت تنظیمات
+`QUICK=False` روی test اجرا کنید. خروجی آزمون در `MyDrive/snappmood_rag/full/test` است.
 
 ## ساختار پروژه
 
@@ -73,14 +89,16 @@ scripts/build_nb.py               سازندهٔ نوت‌بوک — منبع ح
 scripts/make_doc.py               سازندهٔ گزارش‌های docx
 docs/bert-comparison-guide.docx   گزارش روش و پیاده‌سازی
 docs/bert-snappfood-results.docx  گزارش نتایج (جدول‌ها و نمودارها)
-outputs/full/                     خروجی اجرای اصلی (QUICK=False)
+outputs/full/bert/                خروجی کامل آزمایش BERT
+outputs/full/attention/           خروجی کامل Self-Attention
+outputs/full/rag/                 خروجی کامل RAG
 outputs/quick/                    تست سلامت مسیر (اعدادش در گزارش نمی‌آید)
 ckpt/                             چک‌پوینت‌های آموزش — در git نمی‌رود
 PROGRESS.md                       چک‌لیست وضعیت پروژه
 AGENTS.md                         قواعد کار برای agent
 ```
 
-## خروجی‌های `outputs/full/`
+## خروجی‌های `outputs/full/bert/`
 
 | فایل | محتوا |
 |---|---|
@@ -101,12 +119,13 @@ AGENTS.md                         قواعد کار برای agent
 ۳. برای تست سلامت مسیر `QUICK = True` و برای اجرای اصلی `QUICK = False` بگذار و `Run all` بزن.
 ۴. هر ترکیب مدل و seed بعد از اتمام روی Drive ذخیره می‌شود؛ اگر نشست قطع شد، با همان GPU و تنظیمات از ابتدا اجرا کن — اجراهای کامل‌شده بررسی و رد می‌شوند.
 ۵. اگر GPU، تنظیمات یا نسخهٔ کتابخانه‌ها با اجرای قبلی یکی نباشد، نوت‌بوک پیش از آموزش متوقف می‌شود تا نتایج ناسازگار با هم قاطی نشوند.
+۶. محتویات `MyDrive/bert_snappfood/full/` را در `outputs/full/bert/` کپی کن.
 
 ## ساخت گزارش‌ها
 
 ```powershell
 .\\.venv\\Scripts\\python.exe scripts/make_doc.py                        # گزارش روش و پیاده‌سازی
-.\\.venv\\Scripts\\python.exe scripts/make_doc.py --run-dir outputs/full  # گزارش نتایج (با راستی‌آزمایی)
+.\\.venv\\Scripts\\python.exe scripts/make_doc.py --run-dir outputs/full/bert  # گزارش نتایج (با راستی‌آزمایی)
 ```
 
 گزارش نتایج فقط زمانی ساخته می‌شود که خروجی‌های `full/` کامل و سازگار باشند؛ در غیر این صورت با خطا متوقف می‌شود.

@@ -1,0 +1,48 @@
+{
+  "dataset": "ParsiAI/snappfood-sentiment-analysis",
+  "config": {
+    "MAX_LEN": 128,
+    "LR": 2e-05,
+    "EPOCHS": 3,
+    "BATCH": 32,
+    "SEEDS": [
+      42,
+      43,
+      44
+    ],
+    "TRAIN_LIMIT": null,
+    "QUICK": false,
+    "models": {
+      "MeanPool": false,
+      "SelfAttention": true
+    }
+  },
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "datasets": "4.8.5",
+  "splits": {
+    "train": {
+      "source_fingerprint": "b0dd307d3c076478",
+      "ordered_clean_sha256": "c9cf16e578e4f3639efaad719a0a888b5aa66c751515a24f3a9e9c06ea0917b4",
+      "rows": 52083
+    },
+    "validation": {
+      "source_fingerprint": "7a9151f03b9be2b8",
+      "ordered_clean_sha256": "1936f013289a8505744527d663a05120bbf22385a2814df7c4f8082ded3ded2a",
+      "rows": 8330
+    },
+    "test": {
+      "source_fingerprint": "da52b03b0f8ff532",
+      "ordered_clean_sha256": "5aec7d7949c331dcb945b5e4d483e76ba78f426eb392682760b33722cba8f26a",
+      "rows": 9025
+    }
+  },
+  "model": {
+    "vocab_limit": 20000,
+    "vocab_size": 20000,
+    "width": 64,
+    "heads": 4
+  },
+  "optimizer": "AdamW",
+  "latency": "batch=1, encoding through prediction, 10 train warmups"
+}

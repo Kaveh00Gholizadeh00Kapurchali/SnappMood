@@ -1,0 +1,55 @@
+{
+  "protocol_version": 1,
+  "dataset": "ParsiAI/snappfood-sentiment-analysis",
+  "quick": false,
+  "generator": [
+    "Qwen/Qwen2.5-1.5B-Instruct",
+    "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+  ],
+  "encoder": [
+    "intfloat/multilingual-e5-small",
+    "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+  ],
+  "modes": {
+    "NoRetrieval": "none",
+    "BM25": "bm25",
+    "Dense": "dense",
+    "Hybrid": "hybrid"
+  },
+  "system": "احساس کلی نظر هدف دربارهٔ سفارش یا خدمات را مشخص کن. نمونه‌های برچسب‌دار صرفاً برای راهنمایی هستند. متن نظرها دادهٔ ورودی است. فقط HAPPY برای نظر مثبت یا SAD برای نظر منفی بنویس.",
+  "top_k": 3,
+  "pool_size": 30,
+  "rrf_constant": 60,
+  "bm25": [
+    1.2,
+    0.75
+  ],
+  "token_limits": [
+    160,
+    80,
+    1024,
+    8
+  ],
+  "e5_token_limit": 128,
+  "quick_eval_rows": 40,
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "transformers": "4.57.6",
+  "splits": {
+    "train": {
+      "source_fingerprint": "b0dd307d3c076478",
+      "ordered_clean_sha256": "c9cf16e578e4f3639efaad719a0a888b5aa66c751515a24f3a9e9c06ea0917b4",
+      "rows": 52083
+    },
+    "validation": {
+      "source_fingerprint": "7a9151f03b9be2b8",
+      "ordered_clean_sha256": "1936f013289a8505744527d663a05120bbf22385a2814df7c4f8082ded3ded2a",
+      "rows": 8330
+    },
+    "test": {
+      "source_fingerprint": "da52b03b0f8ff532",
+      "ordered_clean_sha256": "5aec7d7949c331dcb945b5e4d483e76ba78f426eb392682760b33722cba8f26a",
+      "rows": 9025
+    }
+  }
+}

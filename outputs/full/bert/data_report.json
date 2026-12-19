@@ -1,0 +1,34 @@
+{
+  "before": {
+    "train": 52110,
+    "validation": 8337,
+    "test": 9033
+  },
+  "train_conflicting_texts_dropped": 2,
+  "train_dup_inside_dropped": 23,
+  "validation_conflicting_texts_dropped": 0,
+  "validation_dup_inside_dropped": 0,
+  "test_conflicting_texts_dropped": 0,
+  "test_dup_inside_dropped": 1,
+  "validation_leak_dropped": 7,
+  "test_leak_dropped": 7,
+  "after": {
+    "train": 52083,
+    "validation": 8330,
+    "test": 9025
+  },
+  "label_balance_after": {
+    "train": {
+      "HAPPY": 26216,
+      "SAD": 25867
+    },
+    "validation": {
+      "HAPPY": 4190,
+      "SAD": 4140
+    },
+    "test": {
+      "SAD": 4545,
+      "HAPPY": 4480
+    }
+  }
+}
