@@ -25,8 +25,8 @@ MODEL_CARDS = {
 ERROR_CATEGORIES = ("برچسب مشکوک", "احساس ترکیبی", "نفی", "غلط املایی یا زبان عامیانه",
                     "زبان یا خط متفاوت", "کنایه", "سایر")
 d=Document()
-st=d.styles['Normal']; st.font.name='Vazirmatn'; st.font.size=Pt(11)
-st.element.rPr.rFonts.set(qn('w:cs'),'Vazirmatn')
+st=d.styles['Normal']; st.font.name='Tahoma'; st.font.size=Pt(11)
+st.element.rPr.rFonts.set(qn('w:cs'),'Tahoma')
 def rtl(p):
     pPr=p._p.get_or_add_pPr(); b=OxmlElement('w:bidi'); pPr.append(b)
     alignment = OxmlElement('w:jc'); alignment.set(qn('w:val'), 'start'); pPr.append(alignment)
@@ -34,6 +34,7 @@ def rtl(p):
         rp=r._r.get_or_add_rPr(); e=OxmlElement('w:rtl'); rp.append(e)
 def H(t,l=1): rtl(d.add_heading(t,l))
 def P(t): rtl(d.add_paragraph(t))
+def PL(t): d.add_paragraph(t)
 def B(t): rtl(d.add_paragraph(t,style='List Bullet'))
 def T(rows):
     t=d.add_table(rows=len(rows),cols=len(rows[0])); t.style='Light Grid Accent 1'
@@ -128,8 +129,8 @@ def make_report(folder):
     H("مقایسهٔ مدل‌های BERT در تحلیل احساسات نظرات اسنپ‌فود", 0)
     H("۱. پرسش و هدف")
     P(f"گزارش پیاده‌سازی و نتایج — {len(models)} مدل ترنسفورمر و یک خط پایهٔ کلاسیک روی دیتاست "
-      "ParsiAI/snappfood-sentiment-analysis با دو کلاس HAPPY و SAD. همهٔ مدل‌ها با تنظیمات یکسان و "
-      f"{len(seeds)} seed روی یک مجموعهٔ آزمون مشترک ارزیابی شده‌اند.")
+      "ParsiAI/snappfood-sentiment-analysis با دو کلاس HAPPY و SAD. چهار مدل ترنسفورمر با تنظیمات یکسان و "
+      f"{len(seeds)} seed و خط پایه یک بار روی مجموعهٔ آزمون مشترک ارزیابی شده‌اند.")
     H("۲. داده و پیش‌پردازش")
     P("نرمال‌سازی (ی و ک عربی، اعراب، کشیده، تکرار حروف، فاصله‌ها و ارقام) یک بار و برای همهٔ مدل‌ها یکسان انجام "
       "می‌شود؛ سپس متن‌های تکراری، متن‌های با برچسب متناقض و نمونه‌های هم‌پوشانِ بین بخش‌ها حذف می‌شوند "
@@ -150,7 +151,7 @@ def make_report(folder):
     H("۴. روش آزمایش")
     B(f"تنظیمات مشترک: MAX_LEN={config['MAX_LEN']}، نرخ یادگیری {config['LR']}، {config['EPOCHS']} دوره، "
       f"batch={config['BATCH']} و seedهای {', '.join(str(seed) for seed in seeds)}.")
-    B("انتخاب بهترین epoch فقط با دادهٔ اعتبارسنجی روی macro-F1 انجام شد؛ مجموعهٔ آزمون تنها یک بار و در پایان استفاده می‌شود.")
+    B("انتخاب بهترین epoch با دادهٔ اعتبارسنجی روی macro-F1 انجام شد؛ دادهٔ آزمون در تحلیل‌های متعدد مشاهده شده و تأیید مستقل نیازمند دادهٔ تازه است.")
     B("ارزیابی با ترتیب ثابت نمونه‌ها انجام شد تا پیش‌بینی همهٔ مدل‌ها هم‌ردیف بماند و آزمون جفتی معتبر باشد.")
     B(f"اجرا روی {env['gpu']} انجام شد و خروجی همهٔ ترکیب‌های مدل و seed در همین پوشه ذخیره شده است.")
 
@@ -172,7 +173,7 @@ def make_report(folder):
       "و برای چند مقایسه تصحیح نشده‌اند؛ پس مبنای ادعای برتری قطعی نیستند.")
     T([["مدل A", "مدل B", f"seed با p<0.05 (از {len(seeds)})", "کمترین p"]]
       + [[first, second, str(sum(1 for value in significance[first, second] if value < 0.05)),
-          f"{min(significance[first, second]):.4f}"]
+          ("<0.00005" if min(significance[first, second]) == 0 else f"{min(significance[first, second]):.4f}")]
          for first, second in combinations(models, 2)])
 
     H("۸. سرعت و هزینهٔ محاسباتی")
@@ -229,7 +230,90 @@ def summary_metric(row, metric):
 
 parser = argparse.ArgumentParser(description="Build the project guide or the verified full report.")
 parser.add_argument("--run-dir", type=Path, help="Path to a completed full experiment.")
+parser.add_argument("--extended", action="store_true", help="Build the extended research report from full results.")
 args = parser.parse_args()
+if args.extended:
+    import subprocess
+    import sys
+    from docx.enum.section import WD_ORIENT
+    from docx.shared import Inches
+
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "analyze_results.py")], check=True)
+    section = d.sections[0]
+    section.orientation = WD_ORIENT.LANDSCAPE
+    section.page_width, section.page_height = Inches(11.69), Inches(8.27)
+    section.left_margin = section.right_margin = Inches(0.65)
+    analysis = (ROOT / "docs" / "full-results-analysis.md").read_text(encoding="utf-8").splitlines()
+    H("تحلیل احساسات فارسی با BERT، Self-Attention و بازیابی", 0)
+    P("گزارش پژوهشی کارشناسی ارشد — پروژه SnappMood")
+    P("نام دانشجو: ................................    نام استاد: ................................")
+    H("چکیده")
+    P("در این پژوهش تشخیص احساس نظرات فارسی اسنپ‌فود در دو کلاس بررسی می‌شود. "
+      "آزمایش‌ها شامل مدل‌های BERT [2]، یک طبقه‌بند سبک با و بدون Self-Attention [1] و یک مدل مولد "
+      "با سه روش بازیابی و حالت بدون بازیابی هستند. دادهٔ آزمون مشترک ۹۰۲۵ نظر دارد. "
+      "مقایسه‌های اصلی با Macro-F1، بوت‌استرپ زوجی و آزمون مک‌نمار گزارش می‌شوند.")
+    H("۱. مسئله و پرسش‌ها")
+    P("پرسش اول اثر افزودن Self-Attention به طبقه‌بند سبک است. پرسش دوم اثر بازیابی "
+      "نمونه‌های برچسب‌دار آموزش برای مدل مولد ثابت را در مقایسه با حالت بدون بازیابی بررسی می‌کند. "
+      "مقایسهٔ خانواده‌های متفاوت به‌تنهایی اثر یک مؤلفه را جدا نمی‌کند.")
+    H("۲. داده و روش")
+    P("دیتاست ParsiAI/snappfood-sentiment-analysis [8] شامل نظر و برچسب HAPPY یا SAD است. "
+      "پس از پاک‌سازی مشترک، ۵۲۰۸۳ نمونهٔ آموزش، ۸۳۳۰ اعتبارسنجی و ۹۰۲۵ آزمون باقی ماند. "
+      "واژگان طبقه‌بند سبک و نمایه‌های بازیابی از train ساخته شدند. انتخاب بهترین epoch با "
+      "Macro-F1 اعتبارسنجی و اجرای آزمون با نمونه‌های هم‌ردیف انجام شد.")
+    P("طبقه‌بندهای سبک تعبیهٔ کلمه و موقعیت، میانگین‌گیری ماسک‌شده و سر طبقه‌بندی مشترک دارند؛ "
+      "نسخهٔ دوم بلوک توجه چندسری اضافه می‌کند. هر دو با seedهای ۴۲، ۴۳ و ۴۴، "
+      "طول ۱۲۸، نرخ یادگیری ۲e-5، سه دوره و batch برابر ۳۲ اجرا شدند.")
+    P("در آزمایش طبقه‌بندی مبتنی بر نمونه‌های بازیابی‌شده، مدل Qwen2.5-1.5B-Instruct [7] ثابت است و سه مثال بازیابی‌شده از train به آن داده می‌شود. "
+      "این طرح از ایدهٔ کلی RAG [3] استفاده می‌کند، اما همان معماری آموزش‌دیدهٔ مقالهٔ اصلی نیست. "
+      "روش‌های بازیابی BM25 [4]، برداری multilingual-e5-small [6] و ترکیب رتبه‌ها با RRF [5] هستند. "
+      "رمزگشایی قطعی است و پاسخ نامعتبر به‌عنوان خطا باقی می‌ماند.")
+    H("۳. یافته‌ها و تحلیل")
+    index = 0
+    while index < len(analysis):
+        line = analysis[index].strip()
+        if line.startswith("# "):
+            index += 1
+            continue
+        if line.startswith("## "):
+            H(line[3:], 2)
+        elif line.startswith("|"):
+            rows = []
+            while index < len(analysis) and analysis[index].strip().startswith("|"):
+                raw = analysis[index].strip().strip("|")
+                values = [value.strip() for value in raw.split("|")]
+                if not all(set(value) <= set("-: ") for value in values):
+                    rows.append(values)
+                index += 1
+            if rows:
+                T(rows)
+            continue
+        elif line.startswith("- "):
+            B(line[2:].replace(chr(96), ""))
+        elif line:
+            P(line.replace(chr(96), ""))
+        index += 1
+    H("۴. بحث و جمع‌بندی")
+    P("در این دادهٔ آزمون، Self-Attention نسبت به نسخهٔ پایه Macro-F1 بیشتری دارد و هر سه "
+      "روش بازیابی از مدل مولد بدون بازیابی بهتر عمل کردند. اختلاف کوچک Dense و Hybrid "
+      "در این طرح به‌عنوان برتری معنادار گزارش نمی‌شود. تعمیم نتایج به دادهٔ مستقل و بررسی "
+      "رفتار مدل در کاربرد عملی به آزمایش بیشتری نیاز دارد.")
+    H("۵. منابع")
+    for source in (
+        "[1] Vaswani et al. (2017), Attention Is All You Need. https://arxiv.org/abs/1706.03762",
+        "[2] Devlin et al. (2019), BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. https://aclanthology.org/N19-1423/",
+        "[3] Lewis et al. (2020), Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. https://arxiv.org/abs/2005.11401",
+        "[4] Robertson and Zaragoza (2009), The Probabilistic Relevance Framework: BM25 and Beyond. https://doi.org/10.1561/1500000019",
+        "[5] Cormack et al. (2009), Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods. https://doi.org/10.1145/1571941.1572114",
+        "[6] Wang et al. (2024), Multilingual E5 Text Embeddings: A Technical Report. https://arxiv.org/abs/2402.05672",
+        "[7] Qwen Team (2024), Qwen2.5 Technical Report. https://arxiv.org/abs/2412.15115",
+        "[8] ParsiAI/snappfood-sentiment-analysis, Hugging Face dataset card. https://huggingface.co/datasets/ParsiAI/snappfood-sentiment-analysis",
+    ):
+        PL(source)
+    output = ROOT / "docs" / "snappmood-research-report.docx"
+    d.save(str(output))
+    print(f"Report generated: {output}", flush=True)
+    raise SystemExit(0)
 if args.run_dir is not None:
     make_report(args.run_dir)
     raise SystemExit(0)

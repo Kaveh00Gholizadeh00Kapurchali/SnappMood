@@ -1,7 +1,7 @@
 # مقایسهٔ مدل‌های BERT در تحلیل احساسات فارسی (اسنپ‌فود)
 
 مقایسهٔ عادلانهٔ ParsBERT، mBERT، DistilmBERT و XLM-R در برابر خط پایهٔ TF-IDF + LR روی دیتاست
-`ParsiAI/snappfood-sentiment-analysis` (دو کلاس HAPPY/SAD) با هایپرپارامتر یکسان، سه seed و آزمون معناداری مک‌نمار.
+`ParsiAI/snappfood-sentiment-analysis` (دو کلاس HAPPY/SAD). چهار مدل ترنسفورمر با هایپرپارامتر یکسان و سه seed و خط پایهٔ کلاسیک یک بار اجرا شده‌اند.
 
 وضعیت: هر ۱۲ اجرای آموزش (۴ مدل × ۳ seed) روی Tesla T4 کامل شده و نتایج `outputs/full/bert/` با
 `scripts/make_doc.py` راستی‌آزمایی می‌شوند (ترتیب نمونه‌ها، بازمحاسبهٔ دقت/Macro-F1، میانگین‌ها و شمارش‌های مک‌نمار).
@@ -20,7 +20,7 @@
 
 اختلاف دقت را با پیش‌بینی‌های هم‌ردیف تفسیر کنید؛ مک‌نمار مستقیماً اختلاف Macro-F1 را نمی‌سنجد.
 
-**آزمون مک‌نمار (۱۸ جفت، `mcnemar.csv`):** XLM-R در بیشتر seedها به‌طور معنادار از DistilmBERT و mBERT بهتر است
+**آزمون مک‌نمار (۱۸ مقایسه، `mcnemar.csv`):** در مقایسه‌های خام، XLM-R در بیشتر seedها نسبت به DistilmBERT و mBERT مقدار p کمتر از ۰٫۰۵ دارد
 (مثلاً DistilmBERT ↔ XLM-R: ‏p < 0.001 و 0.0078)؛ ولی اختلاف ParsBERT ↔ mBERT در هیچ seedی معنادار نیست
 (‏p = 0.21 / 0.26 / 0.52) و نباید به‌عنوان برتری گزارش شود. مقادیر p برای چند مقایسه تصحیح نشده‌اند.
 
@@ -51,8 +51,8 @@
 
 ## روش آزمایش
 
-- تنظیمات مشترک همهٔ مدل‌ها: `MAX_LEN=128`، `LR=2e-5`، ۳ epoch، `batch=32`، `SEEDS=[42, 43, 44]`.
-- انتخاب بهترین epoch فقط با `validation` روی `macro_f1`؛ آزمون فقط یک‌بار در پایان دیده می‌شود.
+- تنظیمات مشترک چهار مدل ترنسفورمر: `MAX_LEN=128`، `LR=2e-5`، ۳ epoch، `batch=32`، `SEEDS=[42, 43, 44]`؛ این تنظیمات به خط پایهٔ کلاسیک تعمیم داده نمی‌شوند.
+- انتخاب بهترین epoch با `validation` روی `macro_f1`؛ مجموعهٔ آزمون در تحلیل‌های متعدد مشاهده شده و برای تأیید مستقل به دادهٔ تازه نیاز است.
 - ارزیابی با ترتیب ثابت (`SequentialSampler`) تا پیش‌بینی‌های همهٔ مدل‌ها هم‌ردیف و آزمون جفتی معتبر بماند.
 - معیارها: accuracy، macro-F1، تعداد پارامتر (کل و بدون embedding)، آمار توکنایزر، تأخیر و توان عملیاتی.
 
@@ -70,6 +70,10 @@
 دو فایل `errors_all_models_wrong.csv` (همهٔ مدل‌ها غلط) و `errors_disagreement.csv` (اختلاف نظر)
 هر کدام ۵۰ نمونه با دستهٔ ثبت‌شده در `my_category` دارند. شمارش‌ها و نمونه‌ها در [تحلیل کیفی خطا](docs/error-analysis.md) آمده‌اند.
 روش ارزیابی مرحلهٔ بعد در [پروتکل ارزیابی](docs/evaluation-protocol.md) ثبت شده است.
+تحلیل بازتولیدپذیر نتایج کامل در [تحلیل نتایج](docs/full-results-analysis.md) آمده و با
+`python scripts/analyze_results.py` از خروجی‌های کامل بازسازی می‌شود.
+گزارش پژوهشی با `python scripts/make_doc.py --extended` و منبع ارائه در
+`scripts/make_presentation.js` ساخته می‌شود؛ فایل‌های خروجی در پوشهٔ `docs/` هستند.
 
 آزمایش توسعه: `snappfood_self_attention.ipynb` دو طبقه‌بند سبک با و بدون Self-Attention را
 روی همان پاک‌سازی و تقسیم داده مقایسه می‌کند. هر دو نوت‌بوک از `scripts/build_nb.py` ساخته
@@ -87,8 +91,8 @@
 bert_snappfood_comparison.ipynb   نوت‌بوک اصلی (تولیدشده؛ مستقیم ویرایش نکن)
 scripts/build_nb.py               سازندهٔ نوت‌بوک — منبع حقیقت کد
 scripts/make_doc.py               سازندهٔ گزارش‌های docx
-docs/bert-comparison-guide.docx   گزارش روش و پیاده‌سازی
-docs/bert-snappfood-results.docx  گزارش نتایج (جدول‌ها و نمودارها)
+docs/snappmood-research-report.docx  گزارش پژوهشی نهایی
+docs/snappmood-presentation.pptx     اسلایدهای ارائه
 outputs/full/bert/                خروجی کامل آزمایش BERT
 outputs/full/attention/           خروجی کامل Self-Attention
 outputs/full/rag/                 خروجی کامل RAG
@@ -124,17 +128,17 @@ AGENTS.md                         قواعد کار برای agent
 ## ساخت گزارش‌ها
 
 ```powershell
-.\\.venv\\Scripts\\python.exe scripts/make_doc.py                        # گزارش روش و پیاده‌سازی
-.\\.venv\\Scripts\\python.exe scripts/make_doc.py --run-dir outputs/full/bert  # گزارش نتایج (با راستی‌آزمایی)
+.\.venv\Scripts\python.exe scripts/make_doc.py --extended
 ```
 
-گزارش نتایج فقط زمانی ساخته می‌شود که خروجی‌های `full/` کامل و سازگار باشند؛ در غیر این صورت با خطا متوقف می‌شود.
+بازسازی تحلیل و گزارش به همهٔ فایل‌های پیش‌بینی `pred_*.csv` در پوشه‌های کامل BERT، Attention و RAG آزمون نیاز دارد. این فایل‌ها طبق قواعد پروژه وارد Git نمی‌شوند؛ بعد از clone باید نسخه‌های اصلی خروجی Colab را در همان مسیرها کپی کرد.
+برای بازسازی ارائه به Node.js و بستهٔ `pptxgenjs` نیاز است؛ سپس `node scripts/make_presentation.js` را اجرا کنید. بررسی هندسهٔ تکمیلی، در صورت دسترسی به helper، با تنظیم متغیر `SLIDES_LAYOUT_HELPER` فعال می‌شود.
 برای تغییر نوت‌بوک، `scripts/build_nb.py` را ویرایش کن و `python scripts/build_nb.py` را اجرا کن.
 
 ## محدودیت‌ها
 
 - دیتاست فقط دو کلاس احساس کلی دارد؛ طعنه، نفی پیچیده و تضاد با یک برچسب ساده تفکیک نمی‌شوند.
-- تفاوت‌های کوچک بین مدل‌ها (کمتر از ~۰٫۷٪) در این حجم آزمون معنادار نیستند.
+- معناداری اختلاف به پیش‌بینی‌های زوجی و روش آزمون بستگی دارد؛ برای اختلاف‌ها آستانهٔ ثابت ۰٫۷ واحد درصد وجود ندارد.
 - مقادیر p مک‌نمار خام‌اند و برای چند مقایسه تصحیح نشده‌اند.
 - زمان آموزش به GPU وابسته است و فقط برای مقایسهٔ نسبی همان نشست معنا دارد؛ برای سرعت، بخش ۶ نوت‌بوک ملاک است.
 

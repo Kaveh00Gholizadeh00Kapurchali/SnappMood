@@ -1,0 +1,6 @@
+{
+  "source": "train",
+  "rows": 52083,
+  "bm25_seconds": 1.8456649320000906,
+  "dense_seconds": 85.05151616500007
+}
