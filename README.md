@@ -15,6 +15,9 @@
 
 - [گزارش پژوهشی Word](docs/snappmood-research-report.docx)
 - [پاورپوینت ارائه](docs/snappmood-presentation.pptx)
+- [راهنمای گفتار ۲۰ دقیقه‌ای](docs/presentation-guide-fa.md)
+- [متن گفتار، به تفکیک اسلاید (PDF)](docs/presentation-guide-fa.pdf)
+- [مقاله‌های دانلودشده و فهرست آن‌ها](docs/papers/README.md)
 - [تحلیل نتایج کامل](docs/full-results-analysis.md)، [پروتکل ارزیابی](docs/evaluation-protocol.md) و [بررسی آماری و منابع](docs/statistics-reference-audit.md)
 
 اسلایدها بازبینی تصویری شده‌اند؛ صفحه‌بندی گزارش Word هنوز به بازبینی تصویری نیاز دارد.
@@ -158,6 +161,18 @@ AGENTS.md                         قواعد کار برای agent
 ۶. محتویات `MyDrive/bert_snappfood/full/` را در `outputs/full/bert/` کپی کن.
 
 ## ساخت گزارش‌ها
+
+### بررسی سریع پس از clone
+
+برای اطمینان از سالم‌بودن فایل‌های نوت‌بوک، Python 3.11 یا جدیدتر و `nbformat` کافی است؛ این بررسی به GPU یا دانلود مدل نیاز ندارد:
+
+```powershell
+python -m pip install nbformat
+python scripts/build_nb.py
+python -c "import nbformat; from pathlib import Path; [nbformat.validate(nbformat.read(path, 4)) for path in Path('.').glob('*.ipynb')]"
+```
+
+همین بررسی در GitHub Actions برای هر push و pull request اجرا می‌شود. آموزش مدل‌ها و بازتولید نتایج کامل در این بررسی اجرا نمی‌شود و به GPU، داده و فایل‌های پیش‌بینی محلی نیاز دارد.
 
 برای آماده‌سازی محیط Python در PowerShell، در ریشهٔ پروژه اجرا کنید:
 

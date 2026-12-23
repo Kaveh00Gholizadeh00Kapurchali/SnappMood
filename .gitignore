@@ -20,6 +20,9 @@ node_modules/
 # فایل‌های موقت بازبینی ظاهری
 .work/
 .work-*.pdf
+tmp/
 
 # فایل‌های قفل آفیس
 ~$*.docx
+~$*.pptx
+~$*.xlsx

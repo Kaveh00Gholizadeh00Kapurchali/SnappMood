@@ -17,6 +17,11 @@ def code(t):
     return cells[-1]["source"]
 
 
+def assign_stable_cell_ids(notebook):
+    for index, cell in enumerate(notebook.cells, start=1):
+        cell["id"] = f"cell-{index:04d}"
+
+
 md("""
 # مقایسهٔ مدل‌های BERT روی تحلیل احساسات فارسی (اسنپ‌فود)
 
@@ -551,6 +556,7 @@ md("""
 nb["cells"] = cells
 nb["metadata"] = {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                   "accelerator": "GPU", "colab": {"provenance": []}}
+assign_stable_cell_ids(nb)
 nbf.write(nb, str(ROOT / "bert_snappfood_comparison.ipynb"))
 print("ok", len(cells))
 
@@ -763,6 +769,7 @@ summary
 """)
 
 attention_nb = nbf.v4.new_notebook(cells=cells, metadata=nb["metadata"])
+assign_stable_cell_ids(attention_nb)
 nbf.write(attention_nb, str(ROOT / "snappfood_self_attention.ipynb"))
 print("ok", len(cells))
 
@@ -1046,5 +1053,6 @@ pd.DataFrame.from_dict(results, orient="index")
 """)
 
 rag_nb = nbf.v4.new_notebook(cells=cells, metadata=nb["metadata"])
+assign_stable_cell_ids(rag_nb)
 nbf.write(rag_nb, str(ROOT / "snappfood_rag.ipynb"))
 print("ok", len(cells))

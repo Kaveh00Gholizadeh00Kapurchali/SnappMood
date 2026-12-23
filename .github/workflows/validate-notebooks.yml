@@ -1,0 +1,28 @@
+name: Validate notebooks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  notebooks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install notebook validator
+        run: python -m pip install nbformat
+      - name: Rebuild notebooks from source
+        run: python scripts/build_nb.py
+      - name: Validate generated notebooks
+        run: >-
+          python -c "import nbformat; from pathlib import Path;
+          [nbformat.validate(nbformat.read(path, 4)) for path in Path('.').glob('*.ipynb')];
+          print('Validated all generated notebooks')"
